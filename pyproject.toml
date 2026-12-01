@@ -7,7 +7,7 @@ name = "knowledge-hub-tools"
 version = "2.0.0"
 description = "Local-first Knowledge Hub tooling"
 dependencies = [
-    "PyYAML==6.0.3",
+    "PyYAML==6.0.4",
     "jsonschema==4.23.0",
     "tomli==2.4.1; python_version < '3.11'",
 ]
