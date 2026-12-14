@@ -186,6 +186,10 @@ def frozen_source(args, root=None):
 
 
 def archive(root, args):
+    if getattr(args, "require_workspace", False):
+        from .provider_onboarding import resolve_workspace
+        from .provider_workspace_workflow import require_project_workspace
+        require_project_workspace(args.cwd, subject(args.subject), resolve_workspace(root, args.cwd))
     if args.expected_content_sha256 and re.fullmatch(r"[a-f0-9]{64}", args.expected_content_sha256) is None:
         raise KnowledgeHubError("CONTENT_HASH_REQUIRED")
     archive_policy = checked_archive_policy(root, args.kind)
@@ -215,6 +219,9 @@ def revise_metadata(root, args, frozen):
     authorize(root, "archive", target)
     from .provider_onboarding import resolve_workspace
     origin = resolve_workspace(root, args.cwd)
+    if getattr(args, "require_workspace", False):
+        from .provider_workspace_workflow import require_project_workspace
+        require_project_workspace(args.cwd, target, origin)
     if origin["state"] == "conflict" or (target["type"] == "project" and origin["subject_ref"] and origin["subject_ref"] != target):
         raise KnowledgeHubError("ROUTE_CONFLICT")
     with read_guard(root):
@@ -321,6 +328,9 @@ def _archive(root, args, frozen):
     args._operation_id = operation_id
     from .provider_onboarding import resolve_workspace
     origin = resolve_workspace(root, args.cwd)
+    if getattr(args, "require_workspace", False):
+        from .provider_workspace_workflow import require_project_workspace
+        require_project_workspace(args.cwd, target, origin)
     origin_subject = origin["subject_ref"]
     conflict = origin["state"] == "conflict" or bool(target["type"] == "project" and origin_subject and origin_subject != target)
     if conflict:

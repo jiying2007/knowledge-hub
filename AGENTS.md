@@ -40,6 +40,8 @@ rtk bash tools/knowledge-provider.sh context --cwd "$PWD" --execution-project <p
 
 仅路由歧义、解释不足或高风险结论回退 `--json` 与候选原文。Provider context 不写 telemetry，运营统计使用独立搜索或活动入口。
 - debug/release/decision 产生耐久、可复用且有证据的结论时生成 reviewing candidate；validation/general 默认不强制。无合格结论应输出“本次无可归档结论”。
+- 项目会话先固定项目 ID 和实际仓库根目录。从同一绝对 `--cwd` 查询 Provider `context --task-type archive`，确认路由已解析到目标项目且具备归档资格，再用 `archive --require-workspace --cwd <实际仓库根目录> --subject project:<id>` 归档。临时源码目录的查询结果不能作为该项目的归档预检。
+- 项目接入使用与当前线程真实用户请求一致的声明文件。用 `register --connect` 接入工作区，以 `CONNECTED` 且 `persisted=true` 回执确认接入完成。`codex-intake-receipt/v1` 只确认任务登记，`PLANNED` 只确认计划。`DECLARATION_UNATTESTED` 时先核对当前线程请求和声明。见 [Provider 工作区接入与归档](docs/provider-workspace-workflow.md)。
 - 工具资产会话用 `tools/knowledge-capture.sh --tool-asset-session-start|--tool-asset-session-close`；baseline 只存 HEAD、路径、size、SHA256，不存 prompt、参数值或环境变量。
 - 工具候选需同项目至少两个不同会话复用，或至少三个会话且覆盖两个项目；只生成 reviewing dry-run 计划。candidate 仅写项目 `tmp/`、`.tmp/` 或系统 `/tmp`，未经授权不用 `--apply`。
 
