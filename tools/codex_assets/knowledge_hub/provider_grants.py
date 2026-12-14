@@ -9,14 +9,14 @@ import pathlib
 import re
 
 from .common import KnowledgeHubError, read_utf8_bounded, load_jsonl, encode_jsonl
-from .provider_subjects import policy, principal, subject, digest, GRANTS_PATH, read_guard
+from .provider_subjects import policy, principal, subject, digest, GRANTS_PATH, read_guard, ProviderDiagnostic
 from .store import RepositoryTransaction, snapshot_inputs
 
 
 def attested_request(raw, request_file, renewal_request_file=''):
     thread = os.environ.get("CODEX_THREAD_ID", "")
     if re.fullmatch(r"[a-f0-9-]{36}", thread) is None:
-        raise KnowledgeHubError("DECLARATION_UNATTESTED")
+        raise ProviderDiagnostic("DECLARATION_UNATTESTED", "--declaration-file", "thread-identity-required")
     sha = hashlib.sha256(raw.encode()).hexdigest()
     import subprocess
     import json
@@ -31,15 +31,28 @@ def attested_request(raw, request_file, renewal_request_file=''):
                               cwd=str(pathlib.Path.home() / "codex"), text=True, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, timeout=10, env=runtime_env)
         receipt = json.loads(call.stdout)
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        raise KnowledgeHubError("DECLARATION_UNATTESTED") from None
+    except (OSError, subprocess.TimeoutExpired):
+        raise ProviderDiagnostic("DECLARATION_UNATTESTED", "--declaration-file", "request-verifier-unavailable") from None
+    except ValueError:
+        receipt = None
+    if not isinstance(receipt, dict):
+        raise ProviderDiagnostic("DECLARATION_UNATTESTED", "--declaration-file", "request-verification-invalid")
     if (call.returncode == 0 and receipt.get("schema_version") == "codex-request-verification/v1"
             and receipt.get("status") == "VERIFIED" and receipt.get("read_only") is True
             and receipt.get("user_message_verified") is True
             and receipt.get("thread_id") == thread and receipt.get("request_sha256") == sha
             and re.fullmatch(r"[a-f0-9]{64}", str(receipt.get("attestation_sha256", "")))):
         return sha, receipt["attestation_sha256"]
-    raise KnowledgeHubError("DECLARATION_UNATTESTED")
+    issue = "request-not-attested" if receipt.get("status") == "UNVERIFIED" else "request-verification-invalid"
+    raise ProviderDiagnostic("DECLARATION_UNATTESTED", "--declaration-file", issue)
+
+
+def require_declared_binding(raw, project_id, path):
+    tokens = [path, str(pathlib.Path(path).expanduser())]
+    exact_path = any(re.search(r"(?<![A-Za-z0-9/_~.-])" + re.escape(value) + r"(?![A-Za-z0-9/_~.-])", raw)
+                     for value in tokens)
+    if project_id.lower() not in raw.lower() or not exact_path:
+        raise KnowledgeHubError("DECLARATION_MISMATCH")
 
 
 def _require_exact_scope(root, authorization_id, exact_scope):
@@ -86,10 +99,7 @@ def _grant_action_scope(root, args, host, actor, raw):
         planned = bind_workspace(root, args.workspace, args.path, args.coverage, args.expected_generation)
         target, expected = planned["subject_ref"], planned["expected_hash"]
         # A mention of another path is never a binding authorization.
-        tokens = [args.path, str(pathlib.Path(args.path).expanduser())]
-        exact_path = any(re.search(r"(?<![A-Za-z0-9/_~.-])" + re.escape(p) + r"(?![A-Za-z0-9/_~.-])", raw) for p in tokens)
-        if target["id"].lower() not in raw.lower() or not exact_path:
-            raise KnowledgeHubError("DECLARATION_MISMATCH")
+        require_declared_binding(raw, target["id"], args.path)
         extra = {"binding_path_sha256": planned["binding_path_sha256"]}
         widening = False
     elif action == "archive":

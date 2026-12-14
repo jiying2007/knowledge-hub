@@ -20,6 +20,12 @@ WORKSPACES_PATH = "registry/provider-workspaces.json"
 SUBJECT_TYPES = {"project", "domain", "personal", "unassigned"}
 
 
+class ProviderDiagnostic(KnowledgeHubError):
+    def __init__(self, reason, field, issue, **details):
+        super().__init__(reason)
+        self.diagnostic = {"field": field, "issue": issue, "allowed_values": [], **details}
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 

@@ -53,7 +53,7 @@ class ProviderParser(argparse.ArgumentParser):
                     "allowed_values": list(action.choices) if action.choices is not None else []}
                    for action in self._actions if action.option_strings
                    and (operation is None or action.dest in allowed) and action.dest != "root"]
-        details = {}
+        details: Dict[str, Any] = {}
         if operation == "archive":
             from .provider_policy import SAFE_METADATA
             details["source_contract"] = {
@@ -63,7 +63,10 @@ class ProviderParser(argparse.ArgumentParser):
                 "ownership": "subject, kind, owner and status are assigned by Provider; do not copy project frontmatter",
                 "repair": "create a separate sanitized conclusion; keep the original engineering record unchanged",
                 "metadata_revision": "--item-id and --expected-before-sha256 revise a reviewing candidate's descriptive metadata only; body and identity must match",
+                "project_session": "Pass --require-workspace with the explicit project repository root and subject; unresolved and mismatched routes block both plan and apply.",
             }
+        if operation == "register":
+            details["workspace_contract"] = "--connect verifies the current request, registers the project, binds --cwd, and verifies the route. Supply --repository-id and --remote-url together to register the Git identity. Only CONNECTED with persisted=true completes the workflow."
         if operation == "maintain-content":
             details['source_contract'] = {
                 'generic': 'schema_version=1; exact metadata/path maintenance; explicit active edits and review dates forbidden',
@@ -100,6 +103,8 @@ def parser():
     p.add_argument("--expected-generation", type=int, default=0)
     p.add_argument("--authorization-id", default="")
     p.add_argument("--declaration-file", default="")
+    p.add_argument("--connect", action="store_true")
+    p.add_argument("--require-workspace", action="store_true")
     p.add_argument("--renewal-request-file", default="")
     p.add_argument("--grant-action", choices=("register", "bind", "archive", "assign"), default="register")
     p.add_argument("--subject", default="")
@@ -177,11 +182,11 @@ OPERATION_FIELDS = {
         "maintain-content": {"source", "declaration_file", "renewal_request_file", "authorization_id", "expected_content_sha256", "apply"},
         "migrate-project": {"from_subject", "project", "remote_url", "declaration_file", "expected_content_sha256", "authorization_id", "apply"},
         "status": set(), "resolve": set(),
-        "register": {"project", "name", "declaration_file", "authorization_id", "apply"},
+        "register": {"project", "name", "declaration_file", "authorization_id", "connect", "repository_id", "remote_url", "apply"},
         "register-repository": {"project", "repository_id", "remote_url", "authorization_id", "apply"},
         "bind": {"workspace", "path", "coverage", "expected_generation", "authorization_id", "apply"},
         "grant": {"grant_action", "project", "name", "repository_id", "remote_url", "declaration_file", "workspace", "path", "coverage", "expected_generation", "subject", "from_subject", "item_id", "expected_content_sha256", "authorization_id", "declared_scope", "source", "provenance_file", "kind", "title", "sanitized", "apply"},
-        "archive": {"subject", "source", "provenance_file", "kind", "title", "sanitized", "declared_scope", "authorization_id", "expected_content_sha256", "item_id", "expected_before_sha256", "apply"},
+        "archive": {"subject", "source", "provenance_file", "kind", "title", "sanitized", "declared_scope", "authorization_id", "expected_content_sha256", "item_id", "expected_before_sha256", "require_workspace", "apply"},
         "assign": {"subject", "from_subject", "item_id", "expected_content_sha256", "authorization_id", "declared_scope", "apply"},
         "reconcile": {"operation_id", "expected_content_sha256"},
         "capture-source": {"file"},
@@ -223,6 +228,11 @@ def run(root, args):
             value.pop("binding", None)
             return {"schema_version": "knowledge-provider.resolve/v1", "read_only": True, **value}
     if args.operation == "register":
+        if args.connect:
+            from .provider_workspace_workflow import connect_workspace
+            return connect_workspace(root, args)
+        if args.repository_id or args.remote_url:
+            raise ProviderArgumentError("--connect", "invalid-arguments")
         from .provider_onboarding import register_project
         return register_project(root, args.project, args.name, args.declaration_file, args.authorization_id, args.apply)
     if args.operation == "register-repository":
@@ -273,8 +283,11 @@ def main(argv=None):
         unknown = bool(getattr(args, "_commit_started", False)) and not isinstance(exc, WriteConflict)
         conflicted = reason == "CONTENT_DRIFT" and bool(getattr(args, "_operation_id", None))
         value = response("UNKNOWN" if unknown else "CONFLICT" if conflicted else "BLOCKED", getattr(args, "_operation_id", None), reason=reason)
-        if isinstance(exc, (ProviderArgumentError, SourceRejected)):
+        from .provider_subjects import ProviderDiagnostic
+        if isinstance(exc, (ProviderArgumentError, SourceRejected, ProviderDiagnostic)):
             value["diagnostics"] = [exc.diagnostic]
+        elif reason == "AUTHORIZATION_REQUIRED" and getattr(args, "operation", None) in {"register", "bind", "register-repository"}:
+            value["diagnostics"] = [ProviderDiagnostic(reason, "--authorization-id", "authorization-required").diagnostic]
         code = 2
     print(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
     return code
