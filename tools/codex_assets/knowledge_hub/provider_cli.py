@@ -53,7 +53,7 @@ class ProviderParser(argparse.ArgumentParser):
                     "allowed_values": list(action.choices) if action.choices is not None else []}
                    for action in self._actions if action.option_strings
                    and (operation is None or action.dest in allowed) and action.dest != "root"]
-        details = {}
+        details: Dict[str, Any] = {}
         if operation == "archive":
             from .provider_policy import SAFE_METADATA
             details["source_contract"] = {

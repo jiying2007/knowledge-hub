@@ -180,7 +180,7 @@
     "tools/codex_assets/knowledge_hub/proposal_shadow_stats_cli.py": "73cd7aa71d441ed071348cb6c6eed8c7fa188fbe1cdbc80b4a72ee57452fdba4",
     "tools/codex_assets/knowledge_hub/protocol_conformance.py": "c92d5860500250c47a0c30aee92e28454b5939ae437fcd8af9b096ede8c8023e",
     "tools/codex_assets/knowledge_hub/provider_capabilities.py": "61ebc64260f4b5131d9dbe4ff4542f1aac51e7c23caaf425074082395b24e0be",
-    "tools/codex_assets/knowledge_hub/provider_cli.py": "af80f57c94e6bd0993afeb58ddf9c076b92fed4c2ef21b86c12213ab4c445a2f",
+    "tools/codex_assets/knowledge_hub/provider_cli.py": "bde7c2d9cd66bc42e4de786bc9869cbf57194eb5dbc372dffce5673fbbffbbc4",
     "tools/codex_assets/knowledge_hub/provider_context.py": "7df0ac1e437c0d43556fcbc0ebd0ff73a0ee268a92403c31bd3708371ca725d8",
     "tools/codex_assets/knowledge_hub/provider_grants.py": "b89fe524678bd3639ac45a7d44aae382d69c5d4bd2b8238196e4081d281e4244",
     "tools/codex_assets/knowledge_hub/provider_maintenance.py": "44d2479af0691196faba7ae64ca19bac2147ef751673c3aa611180233793cfc3",
